@@ -4,16 +4,18 @@ import { ProtectedRoute, PublicOnlyRoute } from './components/RouteGuards';
 import { AuthProvider } from './context/AuthContext';
 import DashboardPage from './pages/DashboardPage';
 import LoginPage from './pages/LoginPage';
+import SalesImportPage from './pages/SalesImportPage';
 import SignupPage from './pages/SignupPage';
 import WorkspacePage from './pages/WorkspacePage';
 import WorkspacesPage from './pages/WorkspacesPage';
 import './styles/app.css';
 import './styles/dashboards.css';
+import './styles/sales.css';
 
 export default function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
+      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <Routes>
           <Route element={<PublicOnlyRoute />}>
             <Route path="/login" element={<LoginPage />} />
@@ -24,6 +26,7 @@ export default function App() {
               <Route path="/" element={<WorkspacesPage />} />
               <Route path="/workspaces/:workspaceId" element={<WorkspacePage />} />
               <Route path="/workspaces/:workspaceId/dashboards/:dashboardId" element={<DashboardPage />} />
+              <Route path="/workspaces/:workspaceId/import" element={<SalesImportPage />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,0 +1,253 @@
+/* Sales data import. Builds on app.css and dashboards.css. */
+.import__alert {
+  margin: 0 0 1.25rem;
+}
+
+.import__file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.form-alert--warn {
+  color: #6b4a00;
+  background: #fff6dd;
+  border-color: #ecd28a;
+}
+
+.import-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.source-card {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 0.7rem;
+  padding: 1.5rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.dropzone {
+  border: 2px dashed #b9a9e6;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.dropzone.is-dragging {
+  background: #f3effd;
+  border-color: var(--violet-ink);
+}
+
+.source-card__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.source-card__text {
+  max-width: 40ch;
+  margin: 0 0 0.4rem;
+  color: var(--muted);
+}
+
+.panel__sub {
+  font-size: 0.875rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* tables */
+.table-wrap {
+  overflow-x: auto;
+}
+
+.table-wrap:focus-visible {
+  outline-offset: -3px;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.data-table th,
+.data-table td {
+  padding: 0.65rem 1.35rem;
+  text-align: left;
+  white-space: nowrap;
+  border-top: 1px solid var(--line);
+}
+
+.data-table thead th {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: #fafaff;
+}
+
+.data-table tbody th {
+  font-weight: 600;
+}
+
+.data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.data-table td:last-child {
+  white-space: normal;
+}
+
+/* review */
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 3rem;
+  padding: 1.2rem 1.35rem;
+}
+
+.stat {
+  display: grid;
+}
+
+.stat__value {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat__label {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.stat--warn .stat__value {
+  color: #8a5a00;
+}
+
+.panel > .import__alert {
+  margin: 0 1.35rem 1.1rem;
+}
+
+.problems {
+  padding: 1.1rem 1.35rem;
+  border-top: 1px solid var(--line);
+}
+
+.problems__title {
+  margin: 0 0 0.6rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.problems__list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  font-size: 0.9rem;
+  list-style: none;
+}
+
+.problems__row {
+  display: inline-block;
+  min-width: 4.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.problems__more {
+  margin: 0.6rem 0 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.import__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  padding: 1.1rem 1.35rem 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.import__actions--start {
+  justify-content: flex-start;
+  padding: 0.5rem 0 0;
+  border-top: 0;
+}
+
+/* progress */
+.progress-body {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.35rem;
+}
+
+.progress-body .import__actions {
+  padding: 0.4rem 0 0;
+  border-top: 0;
+}
+
+.progress {
+  height: 12px;
+  overflow: hidden;
+  background: #e6e8f2;
+  border-radius: 6px;
+}
+
+.progress__fill {
+  height: 100%;
+  background: var(--violet-ink);
+  border-radius: 6px;
+  transition: width 0.25s ease;
+}
+
+.progress__text {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress__hint {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+@media (max-width: 40rem) {
+  .import-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding-right: 1rem;
+    padding-left: 1rem;
+  }
+
+  .stats,
+  .problems,
+  .import__actions {
+    padding-right: 1rem;
+    padding-left: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress__fill {
+    transition: none;
+  }
+}
