@@ -4,5 +4,5 @@ import com.axlero.dashboardbuilder.enums.WorkspaceRole;
 
 import java.util.UUID;
 
-public record MemberResponse(UUID userid, String email, String fullName, WorkspaceRole role) {
+public record MemberResponse(UUID userId, String email, String fullName, WorkspaceRole role) {
 }

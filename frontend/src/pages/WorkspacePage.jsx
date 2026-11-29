@@ -6,6 +6,7 @@ import WorkspaceNameModal from '../components/workspaces/WorkspaceNameModal';
 import DeleteWorkspaceModal from '../components/workspaces/DeleteWorkspaceModal';
 import DashboardsPanel from '../components/dashboards/DashboardsPanel';
 import MembersPanel from '../components/workspaces/MembersPanel';
+import SalesDataPanel from '../components/workspaces/SalesDataPanel';
 import useAsync from '../hooks/useAsync';
 import useDocumentTitle from '../hooks/useDocumentTitle';
 import { deleteWorkspace, getWorkspace, renameWorkspace } from '../api/workspaceApi';
@@ -94,6 +95,7 @@ function WorkspaceView({ workspaceId }) {
 
       <div className="stack">
         <DashboardsPanel workspaceId={workspaceId} canEdit={hasRole(workspace.role, 'EDITOR')} />
+        {hasRole(workspace.role, 'EDITOR') && <SalesDataPanel workspaceId={workspaceId} />}
         <MembersPanel workspaceId={workspaceId} isOwner={isOwner} />
       </div>
 
