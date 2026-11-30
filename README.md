@@ -9,7 +9,7 @@ Built for the Axlero Java Development (Spring Boot) internship, Project 1.
 ## Status
 
 | Week | Scope (from the PRD) | Status |
-|---|---|---|
+|---|---|---| 
 | 1 | Spring Boot setup, layered architecture, JWT auth, entities (User, Workspace, Dashboard, WidgetConfig) | Done |
 | 2 | Dynamic query engine with the JPA Criteria API, SQL-injection protection, unit tests | Done |
 | 3 | Redis caching (`@EnableCaching`, `@Cacheable`) | Done (backend) |
