@@ -12,3 +12,17 @@ export const deleteDashboard = (workspaceId, id) => client.delete(`${base(worksp
 
 export const listWidgets = (workspaceId, dashboardId) =>
   client.get(`${base(workspaceId)}/${dashboardId}/widgets`).then((res) => res.data);
+
+export const exportDashboard = (workspaceId, dashboardId, dateFrom, dateTo) => {
+  const params = {};
+
+  if (dateFrom) params.dateFrom = dateFrom;
+  if (dateTo) params.dateTo = dateTo;
+
+  return client
+    .get(`${base(workspaceId)}/${dashboardId}/export`, {
+      params,
+      responseType: 'blob',
+    })
+    .then((res) => res.data);
+};
