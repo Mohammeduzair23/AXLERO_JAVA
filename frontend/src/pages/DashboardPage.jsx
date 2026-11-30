@@ -6,7 +6,13 @@ import DashboardFormModal from '../components/dashboards/DashboardFormModal';
 import useAsync from '../hooks/useAsync';
 import useDocumentTitle from '../hooks/useDocumentTitle';
 import { getWorkspace } from '../api/workspaceApi';
-import { deleteDashboard, getDashboard, listWidgets, updateDashboard } from '../api/dashboardApi';
+import {
+  deleteDashboard,
+  getDashboard,
+  listWidgets,
+  updateDashboard,
+  exportDashboard,
+} from '../api/dashboardApi';
 import { formatDate } from '../utils/format';
 import { CHART_LABELS, describeWidget } from '../utils/labels';
 import { hasRole } from '../utils/permissions';
@@ -23,6 +29,10 @@ function DashboardView({ workspaceId, dashboardId }) {
   const dashboard = useAsync(() => getDashboard(workspaceId, dashboardId), [workspaceId, dashboardId]);
   const widgets = useAsync(() => listWidgets(workspaceId, dashboardId), [workspaceId, dashboardId]);
   const [dialog, setDialog] = useState(null); // 'edit' | 'delete' | null
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   useDocumentTitle(dashboard.data?.name ?? 'Dashboard');
 
   const failure = workspace.error ?? dashboard.error;
@@ -67,6 +77,42 @@ function DashboardView({ workspaceId, dashboardId }) {
     await deleteDashboard(workspaceId, dashboardId);
     navigate(`/workspaces/${workspaceId}`, { replace: true });
   }
+  
+  async function handleExport() {
+	if (dateFrom && dateTo && dateFrom > dateTo) {
+	  setExportError('Start date cannot be later than end date.');
+	  return;
+	}
+    try {
+      setExporting(true);
+      setExportError('');
+
+      const file = await exportDashboard(
+        workspaceId,
+        dashboardId,
+        dateFrom,
+        dateTo
+      );
+
+      const url = window.URL.createObjectURL(file);
+      const link = document.createElement('a');
+
+      link.href = url;
+      link.download = 'dashboard-export.xlsx';
+
+      document.body.appendChild(link);
+      link.click();
+
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      setExportError(
+        error.response?.data?.message ?? 'Could not export dashboard. Please try again.'
+      );
+    } finally {
+      setExporting(false);
+    }
+  }
 
   return (
     <>
@@ -82,30 +128,86 @@ function DashboardView({ workspaceId, dashboardId }) {
         <span aria-current="page">{current.name}</span>
       </nav>
 
-      <header className="page-head">
-        <div>
-          <h1 className="page-title">{current.name}</h1>
-          <p className="page-sub">
-            {current.description ? `${current.description} ` : ''}
-            <span className="page-meta">Updated {formatDate(current.updatedAt ?? current.createdAt)}.</span>
-          </p>
-        </div>
-        {canEdit && (
-          <div className="page-actions">
-            <button type="button" className="btn btn--secondary btn--sm btn--inline" onClick={() => setDialog('edit')}>
-              Rename
-            </button>
-            <button
-              type="button"
-              className="btn btn--outline-danger btn--sm btn--inline"
-              onClick={() => setDialog('delete')}
-            >
-              Delete dashboard
-            </button>
-          </div>
-        )}
-      </header>
+	  
+	  <header className="page-head">
+	    <div>
+	      <h1 className="page-title">{current.name}</h1>
+	      <p className="page-sub">
+	        {current.description ? `${current.description} ` : ''}
+	        <span className="page-meta">
+	          Updated {formatDate(current.updatedAt ?? current.createdAt)}.
+	        </span>
+	      </p>
+	    </div>
 
+	    <div className="page-actions">
+	      <button
+	        type="button"
+	        className="btn btn--secondary btn--sm btn--inline"
+	        onClick={handleExport}
+	        disabled={exporting}
+	      >
+	        {exporting ? 'Exporting...' : 'Export Excel'}
+	      </button>
+
+	      {canEdit && (
+	        <>
+	          <button
+	            type="button"
+	            className="btn btn--secondary btn--sm btn--inline"
+	            onClick={() => setDialog('edit')}
+	          >
+	            Rename
+	          </button>
+
+	          <button
+	            type="button"
+	            className="btn btn--outline-danger btn--sm btn--inline"
+	            onClick={() => setDialog('delete')}
+	          >
+	            Delete dashboard
+	          </button>
+	        </>
+	      )}
+	    </div>
+	  </header>
+		
+	  
+	  <section className="panel" aria-label="Export options">
+	    <div className="panel__head">
+	      <h2 className="panel__title">Export options</h2>
+	    </div>
+
+	    <div className="page-actions">
+	      <label>
+	        From:
+	        <input
+	          type="date"
+	          value={dateFrom}
+	          onChange={(event) => setDateFrom(event.target.value)}
+	        />
+	      </label>
+
+	      <label>
+	        To:
+	        <input
+	          type="date"
+	          value={dateTo}
+	          onChange={(event) => setDateTo(event.target.value)}
+	        />
+	      </label>
+	    </div>
+
+	    <p className="panel__note">
+	      Leave both dates empty to export all available data.
+	    </p>
+	  </section>
+	  {exportError && (
+	    <p className="panel__note" role="alert">
+	      {exportError}
+	    </p>
+	  )}
+	  
       <section className="panel" aria-labelledby="widgets-title">
         <div className="panel__head">
           <h2 id="widgets-title" className="panel__title">
