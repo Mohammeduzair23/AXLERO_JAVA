@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import { saveBlob } from '../../utils/download';
+import { formatNumber } from '../../utils/format';
 import { buildTemplateCsv, MAX_FILE_BYTES, MAX_ROWS } from '../../utils/salesCsv';
 
 const COLUMNS = [
@@ -9,17 +11,8 @@ const COLUMNS = [
   { name: 'sale_date', example: '2026-03-05', rule: 'Written as YYYY-MM-DD' },
 ];
 
-function downloadTemplate() {
-  const blob = new Blob([buildTemplateCsv()], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'sales-template.csv';
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-}
+const downloadTemplate = () =>
+  saveBlob(new Blob([buildTemplateCsv()], { type: 'text/csv;charset=utf-8' }), 'sales-template.csv');
 
 /** Step 1: pick a CSV file (or drop one) or load the sample data. */
 export default function ImportSource({ problem, onFile, onSample }) {
@@ -56,7 +49,7 @@ export default function ImportSource({ problem, onFile, onSample }) {
           </h2>
           <p className="source-card__text">
             Drag a file here, or choose one. Up to {MAX_FILE_BYTES / (1024 * 1024)} MB and{' '}
-            {MAX_ROWS.toLocaleString('en-IN')} rows.
+            {formatNumber(MAX_ROWS)} rows.
           </p>
           <button type="button" className="btn btn--primary btn--inline" onClick={() => inputRef.current?.click()}>
             Choose file

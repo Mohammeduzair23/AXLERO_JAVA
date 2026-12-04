@@ -1,4 +1,5 @@
 import { detectDelimiter, parseCsv } from './csv.js';
+import { formatNumber } from './format.js';
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const MAX_ROWS = 50000;
@@ -108,7 +109,7 @@ export function parseSalesCsv(text) {
     };
   }
   if (rows.length - 1 > MAX_ROWS) {
-    return { fatal: `This file has more than ${MAX_ROWS.toLocaleString('en-IN')} rows. Split it into smaller files.` };
+    return { fatal: `This file has more than ${formatNumber(MAX_ROWS)} rows. Split it into smaller files.` };
   }
 
   const records = [];

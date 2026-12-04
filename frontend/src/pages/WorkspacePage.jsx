@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import StateMessage from '../components/ui/StateMessage';
+import ResourceError from '../components/ui/ResourceError';
+import ConfirmDeleteModal from '../components/ui/ConfirmDeleteModal';
 import RoleBadge from '../components/ui/RoleBadge';
 import WorkspaceNameModal from '../components/workspaces/WorkspaceNameModal';
-import DeleteWorkspaceModal from '../components/workspaces/DeleteWorkspaceModal';
 import DashboardsPanel from '../components/dashboards/DashboardsPanel';
 import MembersPanel from '../components/workspaces/MembersPanel';
 import SalesDataPanel from '../components/workspaces/SalesDataPanel';
@@ -34,19 +34,8 @@ function WorkspaceView({ workspaceId }) {
   }
 
   if (error) {
-    const notFound = error.status === 404;
     return (
-      <StateMessage
-        tone="error"
-        title={notFound ? 'Workspace not found' : 'Couldn’t load this workspace'}
-        text={notFound ? 'It may have been deleted, or you may not be a member of it.' : error.message}
-        actionLabel={notFound ? undefined : 'Try again'}
-        onAction={reload}
-      >
-        <Link to="/" className="btn btn--secondary btn--inline">
-          Back to workspaces
-        </Link>
-      </StateMessage>
+      <ResourceError error={error} resource="workspace" onRetry={reload} backTo="/" backLabel="Back to workspaces" />
     );
   }
 
@@ -107,10 +96,12 @@ function WorkspaceView({ workspaceId }) {
         initialName={workspace.name}
         onSubmit={handleRename}
       />
-      <DeleteWorkspaceModal
+      <ConfirmDeleteModal
         open={dialog === 'delete'}
         onClose={() => setDialog(null)}
-        workspaceName={workspace.name}
+        title="Delete this workspace?"
+        text={`“${workspace.name}” will be removed permanently, together with its members, dashboards and sales data. This can’t be undone.`}
+        confirmLabel="Delete workspace"
         onConfirm={handleDelete}
       />
     </>

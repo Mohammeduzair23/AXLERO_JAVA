@@ -1,3 +1,5 @@
+import { formatNumber } from '../../utils/format';
+
 // The same numbers the API returns for "SUM of amount by region" on the sample sales data.
 const ROWS = [
   { label: 'East', value: 180 },
@@ -25,7 +27,7 @@ export default function RevenuePreview() {
                 style={{ '--w': `${(row.value / MAX) * 100}%`, '--i': index }}
               />
             </span>
-            <span className="preview__value">{row.value.toLocaleString('en-IN')}</span>
+            <span className="preview__value">{formatNumber(row.value)}</span>
           </li>
         ))}
       </ul>
