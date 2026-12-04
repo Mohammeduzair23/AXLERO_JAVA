@@ -1,0 +1,246 @@
+/* Widget builder: palette, the sentence with drop slots, and the live chart preview. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  border: 0;
+  clip: rect(0, 0, 0, 0);
+}
+
+.builder {
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem;
+}
+
+/* ---------- palette ---------- */
+.palette {
+  display: grid;
+  gap: 1.25rem;
+  padding: 1.15rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.palette__help {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.palette__title {
+  margin: 0 0 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.palette__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  padding: 0 0.85rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: grab;
+  user-select: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.chip:hover {
+  border-color: var(--violet-ink);
+}
+
+.chip:active {
+  cursor: grabbing;
+}
+
+.chip.is-selected {
+  color: #fff;
+  background: var(--violet-ink);
+  border-color: var(--violet-ink);
+}
+
+/* ---------- the sentence ---------- */
+.builder__canvas {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.recipe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.55rem;
+  padding: 1.25rem 1.35rem;
+  font-size: 1.05rem;
+  line-height: 1.4;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.slot {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0 0.8rem;
+  color: var(--muted);
+  border: 2px dashed #c3c9dd;
+  border-radius: 8px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.slot.is-filled {
+  padding-right: 0.35rem;
+  font-weight: 600;
+  color: var(--violet-ink-hover);
+  background: #f3effd;
+  border: 2px solid var(--violet-ink);
+}
+
+.slot.is-target {
+  border-color: var(--violet-ink);
+  border-style: dashed;
+  background: #f7f4ff;
+}
+
+.slot.is-over {
+  background: #e9e4f9;
+}
+
+.slot__clear {
+  display: inline-grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  font-size: 1.15rem;
+  line-height: 1;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.slot__clear:hover {
+  background: rgba(98, 71, 179, 0.12);
+}
+
+/* ---------- form + preview ---------- */
+.builder__form {
+  display: grid;
+  gap: 1.1rem;
+  padding: 1.25rem 1.35rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.chart-area {
+  display: grid;
+  min-height: 340px;
+  align-content: center;
+  gap: 0.8rem;
+  padding: 1rem;
+  background: #fcfcff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.chart-area--idle {
+  justify-items: center;
+  color: var(--muted);
+  text-align: center;
+}
+
+.chart-area--idle p {
+  max-width: 40ch;
+  margin: 0;
+}
+
+.chart-skeleton {
+  height: 300px;
+  background: #e8e9f2;
+  border-radius: 10px;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.chart {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.chart__canvas {
+  width: 100%;
+  height: 320px;
+  min-width: 0;
+}
+
+.kpi {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  padding: 2rem 1rem;
+}
+
+.kpi__value {
+  font-family: var(--font-display);
+  font-size: clamp(2.6rem, 6vw, 3.6rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi__label {
+  color: var(--muted);
+}
+
+.builder__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+@media (max-width: 56rem) {
+  .builder {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 40rem) {
+  .recipe,
+  .builder__form {
+    padding-right: 1rem;
+    padding-left: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart-skeleton {
+    animation: none;
+  }
+}

@@ -27,3 +27,18 @@ export function parseApiError(error) {
 
   return { status, message, fieldErrors };
 }
+/**
+ * Requests made with responseType "blob" (file downloads) receive error bodies as a Blob too, so the server's
+ * JSON message is unreadable until it is parsed. Call this before parseApiError; it returns the same error.
+ */
+export async function unwrapBlobError(error) {
+  const data = error.response?.data;
+  if (data instanceof Blob) {
+    try {
+      error.response.data = JSON.parse(await data.text());
+    } catch {
+      /* not JSON: the generic message is used */
+    }
+  }
+  return error;
+}
