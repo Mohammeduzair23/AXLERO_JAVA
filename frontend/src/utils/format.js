@@ -14,3 +14,12 @@ export function formatDate(iso) {
   if (Number.isNaN(date.getTime())) return '';
   return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
+
+export const formatNumber = (value) => value.toLocaleString('en-IN');
+export const formatMoney = (value) =>
+  value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** 1250.5 -> "1,250.5" (at most 2 decimals, no trailing zeros). */
+export const formatDecimal = (value) => value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+/** 1250000 -> "12.5L" style short form for chart axes. */
+export const formatCompact = (value) => value.toLocaleString('en-IN', { notation: 'compact', maximumFractionDigits: 1 });
