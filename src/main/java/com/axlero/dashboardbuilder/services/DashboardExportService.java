@@ -1,118 +1,171 @@
 package com.axlero.dashboardbuilder.services;
 
+import com.axlero.dashboardbuilder.dto.request.MetricRequest;
 import com.axlero.dashboardbuilder.dto.response.DashboardResponse;
-import com.axlero.dashboardbuilder.dto.response.MetricResponse;
 import com.axlero.dashboardbuilder.dto.response.MetricPoint;
+import com.axlero.dashboardbuilder.dto.response.MetricResponse;
 import com.axlero.dashboardbuilder.entities.WidgetConfig;
+import com.axlero.dashboardbuilder.enums.AggregationType;
+import com.axlero.dashboardbuilder.exceptions.BadRequestException;
 import com.axlero.dashboardbuilder.repositories.WidgetConfigRepository;
-
-import org.apache.poi.ss.usermodel.*;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.Font;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.WorkbookUtil;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
+/**
+ * Builds an Excel file with one sheet of numbers per widget, for all dates or a date range.
+ * <p>
+ * Authorisation is checked once, through {@link DashboardService#get}; the widgets are then read by dashboard id
+ * and their numbers come from {@link MetricQueryExecutor}, the same engine (and cache) the charts use.
+ */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class DashboardExportService {
 
-	private final DashboardService dashboardService;
-	private final WidgetService widgetService;
-	private final WidgetConfigRepository widgetRepository;
+    private static final int MAX_SHEET_NAME_LENGTH = 31;
+    private static final String INFO_SHEET = "Dashboard Info";
+    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ENGLISH);
 
-	public byte[] exportDashboard(String email, UUID workspaceId, UUID dashboardId, LocalDate dateFrom,
-			LocalDate dateTo) throws IOException {
+    private final DashboardService dashboardService;
+    private final WidgetConfigRepository widgetRepository;
+    private final MetricQueryExecutor metricQueryExecutor;
 
-		// Verify that the user can access this dashboard.
-		DashboardResponse dashboard = dashboardService.get(email, workspaceId, dashboardId);
+    /** One read-only transaction, so every widget sheet comes from the same snapshot of the data. */
+    @Transactional(readOnly = true)
+    public byte[] exportDashboard(String email, UUID workspaceId, UUID dashboardId, LocalDate dateFrom,
+                                  LocalDate dateTo) throws IOException {
+        if (dateFrom != null && dateTo != null && dateFrom.isAfter(dateTo)) {
+            throw new BadRequestException("dateFrom must not be after dateTo");
+        }
 
-		// Retrieve all widgets in display order.
-		List<WidgetConfig> widgets = widgetRepository.findByDashboardIdOrderByDisplayOrderAsc(dashboardId);
+        // Also proves the caller may see this dashboard: a member of the workspace, and the dashboard belongs to it.
+        DashboardResponse dashboard = dashboardService.get(email, workspaceId, dashboardId);
+        List<WidgetConfig> widgets = widgetRepository.findByDashboardIdOrderByDisplayOrderAsc(dashboardId);
 
-		// Create a new Excel workbook.
-		try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+        try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            Styles styles = Styles.create(workbook);
+            writeInfoSheet(workbook, styles, dashboard, widgets.size(), dateFrom, dateTo);
+            for (WidgetConfig widget : widgets) {
+                MetricResponse metric = metricQueryExecutor.execute(workspaceId, new MetricRequest(
+                        widget.getMetricField(), widget.getAggregationType(), widget.getGroupByField(), dateFrom, dateTo));
+                writeWidgetSheet(workbook, styles, widget, metric);
+            }
+            workbook.write(output);
+            log.info("Dashboard exported: id={} widgets={}", dashboardId, widgets.size());
+            return output.toByteArray();
+        }
+    }
 
-			// Create dashboard information sheet.
-			Sheet sheet = workbook.createSheet("Dashboard Info");
+    private void writeInfoSheet(Workbook workbook, Styles styles, DashboardResponse dashboard, int widgetCount,
+                                LocalDate dateFrom, LocalDate dateTo) {
+        Sheet sheet = workbook.createSheet(INFO_SHEET);
+        writeLabelled(sheet, styles, 0, "Dashboard", dashboard.name());
+        writeLabelled(sheet, styles, 1, "Description", dashboard.description() == null ? "" : dashboard.description());
+        writeLabelled(sheet, styles, 2, "Date range", describeRange(dateFrom, dateTo));
+        writeLabelled(sheet, styles, 3, "Widgets", String.valueOf(widgetCount));
+        writeLabelled(sheet, styles, 4, "Exported on", LocalDateTime.now().format(STAMP));
+        // Fixed widths: autoSizeColumn needs Java's font support, which is missing on many servers and containers.
+        sheet.setColumnWidth(0, 18 * 256);
+        sheet.setColumnWidth(1, 44 * 256);
+    }
 
-			Row titleRow = sheet.createRow(0);
-			titleRow.createCell(0).setCellValue("Dashboard Name");
-			titleRow.createCell(1).setCellValue(dashboard.name());
+    private void writeWidgetSheet(Workbook workbook, Styles styles, WidgetConfig widget, MetricResponse metric) {
+        Sheet sheet = workbook.createSheet(uniqueSheetName(workbook, widget.getTitle()));
+        String calculation = calculation(metric.aggregationType()) + " of " + words(metric.metricField()).toLowerCase(Locale.ENGLISH);
+        String grouping = metric.groupBy() == null ? "None" : words(metric.groupBy());
 
-			Row descriptionRow = sheet.createRow(1);
-			descriptionRow.createCell(0).setCellValue("Description");
-			descriptionRow.createCell(1).setCellValue(dashboard.description() == null ? "" : dashboard.description());
+        writeLabelled(sheet, styles, 0, "Widget", widget.getTitle());
+        writeLabelled(sheet, styles, 1, "Calculation", calculation);
+        writeLabelled(sheet, styles, 2, "Group by", grouping);
 
-			Row workspaceRow = sheet.createRow(2);
-			workspaceRow.createCell(0).setCellValue("Workspace ID");
-			workspaceRow.createCell(1).setCellValue(workspaceId.toString());
-			// Create one Excel sheet for each widget.
-			for (WidgetConfig widget : widgets) {
+        Row header = sheet.createRow(4);
+        header.createCell(0).setCellValue(metric.groupBy() == null ? "Overall" : grouping);
+        header.createCell(1).setCellValue(calculation);
+        header.getCell(0).setCellStyle(styles.bold());
+        header.getCell(1).setCellStyle(styles.bold());
 
-				String sheetName = WorkbookUtil.createSafeSheetName(widget.getTitle());
+        int rowNumber = 5;
+        for (MetricPoint point : metric.data()) {
+            Row row = sheet.createRow(rowNumber++);
+            row.createCell(0).setCellValue(point.label());
+            if (point.value() != null) {
+                row.createCell(1).setCellValue(point.value().doubleValue());
+                row.getCell(1).setCellStyle(styles.number());
+            }
+        }
+        sheet.setColumnWidth(0, 30 * 256);
+        sheet.setColumnWidth(1, 30 * 256);
+    }
 
-				// Excel sheet names must be unique.
-				String baseName = sheetName.length() > 31 ? sheetName.substring(0, 31) : sheetName;
+    private static void writeLabelled(Sheet sheet, Styles styles, int rowIndex, String label, String value) {
+        Row row = sheet.createRow(rowIndex);
+        row.createCell(0).setCellValue(label);
+        row.getCell(0).setCellStyle(styles.bold());
+        row.createCell(1).setCellValue(value);
+    }
 
-				sheetName = baseName;
-				int count = 1;
+    /** Excel allows 31 characters and no [ ] : * ? / \ in a sheet name, and names must differ (ignoring case). */
+    static String uniqueSheetName(Workbook workbook, String title) {
+        String base = WorkbookUtil.createSafeSheetName(title);
+        String name = base;
+        int count = 1;
+        while (workbook.getSheet(name) != null) {
+            String suffix = "_" + count++;
+            name = base.substring(0, Math.min(base.length(), MAX_SHEET_NAME_LENGTH - suffix.length())) + suffix;
+        }
+        return name;
+    }
 
-				while (workbook.getSheet(sheetName) != null) {
-					String suffix = "_" + count++;
-					sheetName = baseName.substring(0, Math.min(baseName.length(), 31 - suffix.length())) + suffix;
-				}
+    private static String describeRange(LocalDate from, LocalDate to) {
+        if (from == null && to == null) return "All dates";
+        if (from == null) return "Up to " + to;
+        if (to == null) return "From " + from;
+        return from + " to " + to;
+    }
 
-				Sheet widgetSheet = workbook.createSheet(sheetName);
+    private static String calculation(AggregationType type) {
+        return switch (type) {
+            case SUM -> "Sum";
+            case COUNT -> "Count";
+            case AVG -> "Average";
+            case MIN -> "Minimum";
+            case MAX -> "Maximum";
+        };
+    }
 
-				// Retrieve calculated data using existing authorization checks.
-				MetricResponse metric = widgetService.getData(email, workspaceId, dashboardId, widget.getId(), dateFrom,
-						dateTo);
+    /** SALE_DATE -> "Sale date". */
+    private static String words(Enum<?> value) {
+        String text = value.name().toLowerCase(Locale.ENGLISH).replace('_', ' ');
+        return Character.toUpperCase(text.charAt(0)) + text.substring(1);
+    }
 
-				// Widget information.
-				widgetSheet.createRow(0).createCell(0).setCellValue("Widget: " + widget.getTitle());
-
-				widgetSheet.createRow(1).createCell(0).setCellValue("Metric: " + metric.metricField());
-
-				widgetSheet.createRow(2).createCell(0).setCellValue("Aggregation: " + metric.aggregationType());
-
-				widgetSheet.createRow(3).createCell(0)
-						.setCellValue("Grouping: " + (metric.groupBy() == null ? "None" : metric.groupBy().toString()));
-
-				// Column headings.
-				Row header = widgetSheet.createRow(5);
-				header.createCell(0).setCellValue("Label");
-				header.createCell(1).setCellValue("Value");
-
-				// Export metric results.
-				int rowNumber = 6;
-
-				for (MetricPoint point : metric.data()) {
-					Row row = widgetSheet.createRow(rowNumber++);
-
-					row.createCell(0).setCellValue(point.label());
-
-					if (point.value() != null) {
-						row.createCell(1).setCellValue(point.value().doubleValue());
-					}
-				}
-
-				// Adjust column widths.
-				widgetSheet.autoSizeColumn(0);
-				widgetSheet.autoSizeColumn(1);
-			}
-
-			// Write the workbook into memory.
-			workbook.write(output);
-
-			return output.toByteArray();
-		}
-	}
-
+    private record Styles(CellStyle bold, CellStyle number) {
+        static Styles create(Workbook workbook) {
+            Font boldFont = workbook.createFont();
+            boldFont.setBold(true);
+            CellStyle bold = workbook.createCellStyle();
+            bold.setFont(boldFont);
+            CellStyle number = workbook.createCellStyle();
+            number.setDataFormat(workbook.createDataFormat().getFormat("#,##0.00"));
+            return new Styles(bold, number);
+        }
+    }
 }

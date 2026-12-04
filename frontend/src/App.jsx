@@ -6,11 +6,13 @@ import DashboardPage from './pages/DashboardPage';
 import LoginPage from './pages/LoginPage';
 import SalesImportPage from './pages/SalesImportPage';
 import SignupPage from './pages/SignupPage';
+import WidgetBuilderPage from './pages/WidgetBuilderPage';
 import WorkspacePage from './pages/WorkspacePage';
 import WorkspacesPage from './pages/WorkspacesPage';
 import './styles/app.css';
 import './styles/dashboards.css';
 import './styles/sales.css';
+import './styles/builder.css';
 
 export default function App() {
   return (
@@ -27,6 +29,8 @@ export default function App() {
               <Route path="/workspaces/:workspaceId" element={<WorkspacePage />} />
               <Route path="/workspaces/:workspaceId/dashboards/:dashboardId" element={<DashboardPage />} />
               <Route path="/workspaces/:workspaceId/import" element={<SalesImportPage />} />
+              <Route path="/workspaces/:workspaceId/dashboards/:dashboardId/widgets/new" element={<WidgetBuilderPage />} />
+              <Route path="/workspaces/:workspaceId/dashboards/:dashboardId/widgets/:widgetId/edit" element={<WidgetBuilderPage />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

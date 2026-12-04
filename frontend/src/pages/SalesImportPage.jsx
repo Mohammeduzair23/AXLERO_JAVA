@@ -1,17 +1,17 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import StateMessage from '../components/ui/StateMessage';
+import WorkspaceGate from '../components/layout/WorkspaceGate';
 import ImportSource from '../components/sales/ImportSource';
 import ImportPreview from '../components/sales/ImportPreview';
 import ImportProgress from '../components/sales/ImportProgress';
-import useAsync from '../hooks/useAsync';
 import useDocumentTitle from '../hooks/useDocumentTitle';
-import { getWorkspace } from '../api/workspaceApi';
-import { importSales } from '../api/salesApi';
+import { sendBatch, startImport } from '../api/salesApi';
 import { parseApiError } from '../api/apiError';
 import { BATCH_SIZE, generateSampleSales, MAX_FILE_BYTES, parseSalesCsv } from '../utils/salesCsv';
+import { fingerprintRecords, sampleFingerprint } from '../utils/fingerprint';
 import { chunk } from '../utils/chunk';
-import { hasRole } from '../utils/permissions';
+import { formatNumber } from '../utils/format';
 
 export default function SalesImportPage() {
   const { workspaceId } = useParams();
@@ -19,56 +19,25 @@ export default function SalesImportPage() {
 }
 
 function ImportView({ workspaceId }) {
-  const { data: workspace, error, reload } = useAsync(() => getWorkspace(workspaceId), [workspaceId]);
   useDocumentTitle('Import sales data');
-
-  if (error) {
-    const notFound = error.status === 404;
-    return (
-      <StateMessage
-        tone="error"
-        title={notFound ? 'Workspace not found' : 'Couldn’t load this workspace'}
-        text={notFound ? 'It may have been deleted, or you may not be a member of it.' : error.message}
-        actionLabel={notFound ? undefined : 'Try again'}
-        onAction={reload}
-      >
-        <Link to="/" className="btn btn--secondary btn--inline">
-          Back to workspaces
-        </Link>
-      </StateMessage>
-    );
-  }
-
-  if (!workspace) {
-    return (
-      <p className="loading-line" role="status">
-        Loading…
-      </p>
-    );
-  }
-
-  if (!hasRole(workspace.role, 'EDITOR')) {
-    return (
-      <StateMessage
-        tone="error"
-        title="You can’t import data here"
-        text="Only editors and owners can add sales data to this workspace."
-      >
-        <Link to={`/workspaces/${workspaceId}`} className="btn btn--secondary btn--inline">
-          Back to the workspace
-        </Link>
-      </StateMessage>
-    );
-  }
-
-  return <Importer workspace={workspace} />;
+  return (
+    <WorkspaceGate
+      workspaceId={workspaceId}
+      minRole="EDITOR"
+      forbiddenTitle="You can’t import data here"
+      forbiddenText="Only editors and owners can add sales data to this workspace."
+    >
+      {(workspace) => <Importer workspace={workspace} />}
+    </WorkspaceGate>
+  );
 }
 
 const initialState = {
   step: 'source', // source -> preview -> importing -> done
-  problem: '',
+  problem: '', // why the chosen file could not be used (shown on the source step)
+  blocked: '', // why this data cannot be imported (shown on the review step)
   sourceLabel: '',
-  parsed: null,
+  parsed: null, // { records, problems, totalRows, fingerprint, warning? }
   importedBatches: 0,
   created: 0,
   error: null,
@@ -83,7 +52,9 @@ function reducer(state, action) {
     case 'reset':
       return initialState;
     case 'importing':
-      return { ...state, step: 'importing', error: null };
+      return { ...state, step: 'importing', blocked: '', error: null };
+    case 'blocked':
+      return { ...state, step: 'preview', blocked: action.message };
     case 'progress':
       return { ...state, importedBatches: action.importedBatches, created: action.created };
     case 'done':
@@ -106,6 +77,15 @@ function Importer({ workspace }) {
     };
   }, []);
 
+  /** Moves to the review step once the data has an identity (the fingerprint the server uses to spot repeats). */
+  async function showReview(sourceLabel, parsed, makeFingerprint) {
+    try {
+      dispatch({ type: 'parsed', sourceLabel, parsed: { ...parsed, fingerprint: await makeFingerprint() } });
+    } catch (failure) {
+      dispatch({ type: 'rejected', message: failure.message });
+    }
+  }
+
   async function handleFile(file) {
     if (!file) return;
     if (file.size > MAX_FILE_BYTES) {
@@ -122,32 +102,46 @@ function Importer({ workspace }) {
     } else if (parsed.totalRows === 0) {
       dispatch({ type: 'rejected', message: 'The file has a header row but no data rows.' });
     } else {
-      dispatch({ type: 'parsed', sourceLabel: file.name, parsed });
+      await showReview(file.name, parsed, () => fingerprintRecords(parsed.records));
     }
   }
 
   function handleSample() {
     const records = generateSampleSales();
-    dispatch({ type: 'parsed', sourceLabel: 'Sample data', parsed: { records, problems: [], totalRows: records.length } });
+    return showReview('Sample data', { records, problems: [], totalRows: records.length }, sampleFingerprint);
   }
 
   async function runImport() {
-    const batches = chunk(state.parsed.records, BATCH_SIZE);
-    // Non-zero when retrying after a failure: continue from the failed batch instead of starting over.
-    // (If a batch reached the server but its response was lost, that one batch could be sent twice.)
-    let done = state.importedBatches;
-    let created = state.created;
+    const { records, fingerprint } = state.parsed;
+    const batches = chunk(records, BATCH_SIZE);
+    let started = false;
     dispatch({ type: 'importing' });
     try {
-      for (; done < batches.length; done += 1) {
+      // Safe to run again after a failure or a page reload: the server says which batch to send next,
+      // and a batch it already has is never stored twice.
+      let progress = await startImport(workspace.id, {
+        contentHash: fingerprint,
+        fileName: state.sourceLabel,
+        totalRecords: records.length,
+        totalBatches: batches.length,
+      });
+      started = true;
+      if (aliveRef.current) {
+        dispatch({ type: 'progress', importedBatches: progress.receivedBatches, created: progress.receivedRecords });
+      }
+      for (let next = progress.receivedBatches; next < batches.length; next += 1) {
         if (!aliveRef.current) return;
-        const result = await importSales(workspace.id, batches[done]);
-        created += result.created;
-        if (aliveRef.current) dispatch({ type: 'progress', importedBatches: done + 1, created });
+        progress = await sendBatch(workspace.id, progress.id, next, batches[next]);
+        if (aliveRef.current) {
+          dispatch({ type: 'progress', importedBatches: progress.receivedBatches, created: progress.receivedRecords });
+        }
       }
       if (aliveRef.current) dispatch({ type: 'done' });
     } catch (failure) {
-      if (aliveRef.current) dispatch({ type: 'failed', error: parseApiError(failure) });
+      if (!aliveRef.current) return;
+      const parsed = parseApiError(failure);
+      // A 409 on start means this exact data was already imported.
+      dispatch(!started && parsed.status === 409 ? { type: 'blocked', message: parsed.message } : { type: 'failed', error: parsed });
     }
   }
 
@@ -182,6 +176,7 @@ function Importer({ workspace }) {
         <ImportPreview
           sourceLabel={state.sourceLabel}
           parsed={state.parsed}
+          blocked={state.blocked}
           onBack={() => dispatch({ type: 'reset' })}
           onImport={runImport}
         />
@@ -192,7 +187,7 @@ function Importer({ workspace }) {
           created={state.created}
           total={state.parsed.records.length}
           importedBatches={state.importedBatches}
-          totalBatches={chunk(state.parsed.records, BATCH_SIZE).length}
+          totalBatches={Math.ceil(state.parsed.records.length / BATCH_SIZE)}
           error={state.error}
           onRetry={runImport}
           backTo={
@@ -205,7 +200,7 @@ function Importer({ workspace }) {
 
       {state.step === 'done' && (
         <StateMessage
-          title={`Imported ${state.created.toLocaleString('en-IN')} ${state.created === 1 ? 'record' : 'records'}`}
+          title={`Imported ${formatNumber(state.created)} ${state.created === 1 ? 'record' : 'records'}`}
           text="Your dashboards use this data right away."
         >
           <div className="import__actions import__actions--start">

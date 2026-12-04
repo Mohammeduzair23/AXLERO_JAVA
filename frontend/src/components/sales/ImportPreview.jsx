@@ -1,10 +1,10 @@
+import { formatMoney, formatNumber } from '../../utils/format';
+
 const PREVIEW_ROWS = 5;
 const PROBLEMS_SHOWN = 10;
-const number = (value) => value.toLocaleString('en-IN');
-const money = (value) => value.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Step 2: what was read, what will be skipped, and a last chance to back out. */
-export default function ImportPreview({ sourceLabel, parsed, onBack, onImport }) {
+export default function ImportPreview({ sourceLabel, parsed, blocked, onBack, onImport }) {
   const ready = parsed.records.length;
   const skipped = parsed.problems.length;
 
@@ -19,16 +19,22 @@ export default function ImportPreview({ sourceLabel, parsed, onBack, onImport })
 
       <div className="stats">
         <div className="stat">
-          <span className="stat__value">{number(ready)}</span>
+          <span className="stat__value">{formatNumber(ready)}</span>
           <span className="stat__label">{ready === 1 ? 'row ready to import' : 'rows ready to import'}</span>
         </div>
         {skipped > 0 && (
           <div className="stat stat--warn">
-            <span className="stat__value">{number(skipped)}</span>
+            <span className="stat__value">{formatNumber(skipped)}</span>
             <span className="stat__label">{skipped === 1 ? 'row will be skipped' : 'rows will be skipped'}</span>
           </div>
         )}
       </div>
+
+      {blocked && (
+        <div className="form-alert import__alert" role="alert">
+          {blocked} Importing them again would create duplicate records.
+        </div>
+      )}
 
       {parsed.warning && (
         <div className="form-alert form-alert--warn import__alert" role="status">
@@ -57,8 +63,8 @@ export default function ImportPreview({ sourceLabel, parsed, onBack, onImport })
                 <tr key={index}>
                   <td>{record.region}</td>
                   <td>{record.product}</td>
-                  <td className="num">{money(record.amount)}</td>
-                  <td className="num">{number(record.quantity)}</td>
+                  <td className="num">{formatMoney(record.amount)}</td>
+                  <td className="num">{formatNumber(record.quantity)}</td>
                   <td>{record.saleDate}</td>
                 </tr>
               ))}
@@ -77,7 +83,7 @@ export default function ImportPreview({ sourceLabel, parsed, onBack, onImport })
               </li>
             ))}
           </ul>
-          {skipped > PROBLEMS_SHOWN && <p className="problems__more">and {number(skipped - PROBLEMS_SHOWN)} more.</p>}
+          {skipped > PROBLEMS_SHOWN && <p className="problems__more">and {formatNumber(skipped - PROBLEMS_SHOWN)} more.</p>}
         </div>
       )}
 
@@ -91,9 +97,9 @@ export default function ImportPreview({ sourceLabel, parsed, onBack, onImport })
         <button type="button" className="btn btn--secondary btn--inline" onClick={onBack}>
           Choose another file
         </button>
-        {ready > 0 && (
+        {ready > 0 && !blocked && (
           <button type="button" className="btn btn--primary btn--inline" onClick={onImport}>
-            Import {number(ready)} {ready === 1 ? 'row' : 'rows'}
+            Import {formatNumber(ready)} {ready === 1 ? 'row' : 'rows'}
           </button>
         )}
       </div>

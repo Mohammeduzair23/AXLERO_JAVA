@@ -26,6 +26,11 @@ public class SalesRecord {
     @JoinColumn(name = "workspace_id", nullable = false)
     private Workspace workspace;
 
+    /** The import this record came from; null for records added through the direct endpoint. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "sales_import_id")
+    private SalesImport salesImport;
+
     @Column(nullable = false, length = 50)
     private String region;
 

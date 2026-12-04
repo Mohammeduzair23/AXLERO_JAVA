@@ -13,7 +13,7 @@ Built for the Axlero Java Development (Spring Boot) internship, Project 1.
 | 1 | Spring Boot setup, layered architecture, JWT auth, entities (User, Workspace, Dashboard, WidgetConfig) | Done |
 | 2 | Dynamic query engine with the JPA Criteria API, SQL-injection protection, unit tests | Done |
 | 3 | Redis caching (`@EnableCaching`, `@Cacheable`) | Done (backend) |
-| 3 | React app: login and signup | Done |   
+| 3 | React app: login and signup | Done |
 | 3 | React app: workspaces, dashboard builder with drag-and-drop, Recharts | **Next** |
 | 4 | CSV / Excel export (Apache POI), final error handling, Swagger polish, README polish | Planned |
 

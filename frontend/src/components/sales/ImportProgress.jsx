@@ -1,4 +1,4 @@
-const number = (value) => value.toLocaleString('en-IN');
+import { formatNumber } from '../../utils/format';
 
 /** Step 3: progress while batches are sent, or a clear stop with a way to continue if one fails. */
 export default function ImportProgress({ created, total, importedBatches, totalBatches, error, onRetry, backTo }) {
@@ -23,7 +23,7 @@ export default function ImportProgress({ created, total, importedBatches, totalB
           <div className="progress__fill" style={{ width: `${percent}%` }} />
         </div>
         <p className="progress__text" aria-live="polite">
-          {number(created)} of {number(total)} rows imported
+          {formatNumber(created)} of {formatNumber(total)} rows imported
         </p>
 
         {error && (
