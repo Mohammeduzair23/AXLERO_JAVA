@@ -17,6 +17,7 @@ import {
 } from 'recharts';
 import usePrefersReducedMotion from '../../hooks/usePrefersReducedMotion';
 import { formatCompact, formatDecimal } from '../../utils/format';
+import { MAX_PIE_SLICES } from '../../utils/chartFit';
 import { CHART_LABELS, describeWidget } from '../../utils/labels';
 import { CHART_COLORS, PIE_COLORS } from './chartTheme';
 import KpiCard from './KpiCard';
@@ -84,7 +85,8 @@ export default function ChartRenderer({ chartType, response, height = CHART_HEIG
             ))}
           </Pie>
           {tooltip}
-          <Legend />
+          {/* With many slices the legend is taller than the chart and spills over the page; the tooltip names each slice instead. */}
+          {points.length <= MAX_PIE_SLICES && <Legend />}
         </PieChart>
       );
       break;

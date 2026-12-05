@@ -1,4 +1,4 @@
-const MAX_PIE_SLICES = 12;
+export const MAX_PIE_SLICES = 12;
 const MAX_BARS = 40;
 
 /** A gentle warning when a chart type is a poor fit for how many groups came back; null when fine. */
