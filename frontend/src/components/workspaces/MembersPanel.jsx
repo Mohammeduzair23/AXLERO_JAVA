@@ -2,9 +2,11 @@ import { useRef, useState } from 'react';
 import TextField from '../auth/TextField';
 import SelectField from '../ui/SelectField';
 import RoleBadge from '../ui/RoleBadge';
+import ConfirmDeleteModal from '../ui/ConfirmDeleteModal';
 import useAsync from '../../hooks/useAsync';
 import { useAuth } from '../../context/AuthContext';
-import { addMember, listMembers } from '../../api/workspaceApi';
+import { useToast } from '../../context/ToastContext';
+import { addMember, listMembers, removeMember } from '../../api/workspaceApi';
 import { parseApiError } from '../../api/apiError';
 import { ROLE_LABELS, initials } from '../../utils/format';
 import { validateInvite } from '../../utils/workspaceValidators';
@@ -17,6 +19,7 @@ const INVITE_ROLES = [
 
 export default function MembersPanel({ workspaceId, isOwner }) {
   const { user } = useAuth();
+  const { notify } = useToast();
   const { data: members, error, loading, reload } = useAsync(() => listMembers(workspaceId), [workspaceId]);
   const formRef = useRef(null);
   const [values, setValues] = useState({ email: '', role: 'VIEWER' });
@@ -24,6 +27,14 @@ export default function MembersPanel({ workspaceId, isOwner }) {
   const [formError, setFormError] = useState('');
   const [notice, setNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [toRemove, setToRemove] = useState(null);
+
+  async function handleRemove() {
+    await removeMember(workspaceId, toRemove.userId); // rejects on failure, so the dialog shows the error
+    notify(`${toRemove.fullName} was removed from this workspace.`);
+    setToRemove(null);
+    reload();
+  }
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -106,6 +117,16 @@ export default function MembersPanel({ workspaceId, isOwner }) {
                 <span className="member__email">{member.email}</span>
               </div>
               <RoleBadge role={member.role} />
+              {isOwner && member.role !== 'OWNER' && (
+                <button
+                  type="button"
+                  className="btn btn--outline-danger btn--sm btn--inline"
+                  onClick={() => setToRemove(member)}
+                  aria-label={`Remove ${member.fullName}`}
+                >
+                  Remove
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -146,6 +167,14 @@ export default function MembersPanel({ workspaceId, isOwner }) {
       ) : (
         <p className="panel__note panel__note--foot">Only the workspace owner can add people.</p>
       )}
+      <ConfirmDeleteModal
+        open={Boolean(toRemove)}
+        onClose={() => setToRemove(null)}
+        title="Remove this member?"
+        text={`${toRemove?.fullName} will lose access to this workspace. You can add them again later.`}
+        confirmLabel="Remove member"
+        onConfirm={handleRemove}
+      />
     </section>
   );
 }

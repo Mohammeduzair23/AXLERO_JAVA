@@ -15,3 +15,4 @@ export const deleteWorkspace = (id) => client.delete(`${BASE}/${id}`);
 export const listMembers = (id) => client.get(`${BASE}/${id}/members`).then((res) => res.data.map(normalizeMember));
 export const addMember = (id, { email, role }) =>
   client.post(`${BASE}/${id}/members`, { email, role }).then((res) => normalizeMember(res.data));
+export const removeMember = (id, userId) => client.delete(`${BASE}/${id}/members/${userId}`);
