@@ -1,5 +1,6 @@
 package com.axlero.dashboardbuilder.controllers;
 import java.time.LocalDate;
+import com.axlero.dashboardbuilder.dto.request.WidgetOrderRequest;
 import com.axlero.dashboardbuilder.dto.request.WidgetRequest;
 import com.axlero.dashboardbuilder.dto.response.MetricResponse;
 import com.axlero.dashboardbuilder.dto.response.WidgetResponse;
@@ -51,6 +52,13 @@ public class WidgetController {
                 dateFrom,
                 dateTo
         );
+    }
+
+    @PutMapping("/order")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void reorder(@AuthenticationPrincipal UserDetails principal, @PathVariable UUID workspaceId,
+                        @PathVariable UUID dashboardId, @Valid @RequestBody WidgetOrderRequest request) {
+        widgetService.reorder(principal.getUsername(), workspaceId, dashboardId, request.widgetIds());
     }
 
     @PutMapping("/{widgetId}")
