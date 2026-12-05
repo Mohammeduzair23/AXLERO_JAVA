@@ -4,12 +4,14 @@ import StateMessage from '../ui/StateMessage';
 import ConfirmDeleteModal from '../ui/ConfirmDeleteModal';
 import WidgetCard from './WidgetCard';
 import useWidgetList from '../../hooks/useWidgetList';
+import { useToast } from '../../context/ToastContext';
 import { deleteWidget } from '../../api/dashboardApi';
 import { moveBy, moveWidget } from '../../utils/widgetsOrder';
 
 /** The dashboard's widgets, drawn from live data. Editors and owners can reorder, edit and delete them. */
 export default function WidgetsSection({ workspaceId, dashboardId, canEdit }) {
   const { widgets, error, reload, saving, reorderError, reorder, remove } = useWidgetList(workspaceId, dashboardId);
+  const { notify } = useToast();
   const [toDelete, setToDelete] = useState(null);
   const [dragId, setDragId] = useState(null);
   const [overId, setOverId] = useState(null);
@@ -62,6 +64,7 @@ export default function WidgetsSection({ workspaceId, dashboardId, canEdit }) {
     await deleteWidget(workspaceId, dashboardId, toDelete.id);
     remove(toDelete.id);
     setAnnouncement(`${toDelete.title} was deleted.`);
+    notify('Widget deleted.');
     setToDelete(null);
   }
 

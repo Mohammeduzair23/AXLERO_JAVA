@@ -9,6 +9,7 @@ import ChartPreview from '../components/builder/ChartPreview';
 import useAsync from '../hooks/useAsync';
 import useDocumentTitle from '../hooks/useDocumentTitle';
 import { createWidget, getDashboard, listWidgets, updateWidget } from '../api/dashboardApi';
+import { useToast } from '../context/ToastContext';
 import { runMetricQuery } from '../api/metricsApi';
 import { parseApiError } from '../api/apiError';
 import { SLOT_BY_KIND } from '../utils/widgetOptions';
@@ -92,6 +93,7 @@ function BuilderLoader({ workspace, dashboardId, widgetId }) {
 
 function WidgetBuilder({ workspace, dashboard, existing, newOrder }) {
   const navigate = useNavigate();
+  const { notify } = useToast();
   const [recipe, setRecipe] = useState(() => (existing ? recipeFromWidget(existing) : EMPTY_RECIPE));
   const [title, setTitle] = useState(existing?.title ?? '');
   // Until the person types their own title, it follows the recipe ("Sum of amount by region").
@@ -151,6 +153,7 @@ function WidgetBuilder({ workspace, dashboard, existing, newOrder }) {
       const payload = toWidgetPayload(recipe, title, existing?.displayOrder ?? newOrder);
       if (existing) await updateWidget(workspace.id, dashboard.id, existing.id, payload);
       else await createWidget(workspace.id, dashboard.id, payload);
+      notify(existing ? 'Widget updated.' : 'Widget added.');
       navigate(dashboardLink);
     } catch (failure) {
       const parsed = parseApiError(failure);

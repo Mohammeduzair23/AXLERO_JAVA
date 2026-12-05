@@ -7,6 +7,7 @@ import com.axlero.dashboardbuilder.dto.response.WidgetResponse;
 import com.axlero.dashboardbuilder.entities.Dashboard;
 import com.axlero.dashboardbuilder.entities.WidgetConfig;
 import com.axlero.dashboardbuilder.enums.WorkspaceRole;
+import com.axlero.dashboardbuilder.exceptions.BadRequestException;
 import com.axlero.dashboardbuilder.exceptions.ResourceNotFoundException;
 import com.axlero.dashboardbuilder.repositories.DashboardRepository;
 import com.axlero.dashboardbuilder.repositories.WidgetConfigRepository;
@@ -15,8 +16,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Widget definitions inside a dashboard, plus running a widget as a metric query.
@@ -89,6 +94,22 @@ public class WidgetService {
         apply(widget, request);
         log.info("Widget updated: id={}", widgetId);
         return toResponse(widget);
+    }
+
+    /** Saves a new order: `widgetIds` must list every widget of the dashboard exactly once. */
+    @Transactional
+    public void reorder(String email, UUID workspaceId, UUID dashboardId, List<UUID> widgetIds) {
+        access.requireRole(workspaceId, email, WorkspaceRole.EDITOR);
+        findDashboard(workspaceId, dashboardId);
+        Map<UUID, WidgetConfig> widgets = widgetRepository.findByDashboardIdOrderByDisplayOrderAsc(dashboardId).stream()
+                .collect(Collectors.toMap(WidgetConfig::getId, Function.identity()));
+        if (widgetIds.size() != widgets.size() || !widgets.keySet().equals(new HashSet<>(widgetIds))) {
+            throw new BadRequestException("The order must list every widget of this dashboard exactly once.");
+        }
+        for (int position = 0; position < widgetIds.size(); position++) {
+            widgets.get(widgetIds.get(position)).setDisplayOrder(position);
+        }
+        log.info("Widgets reordered: dashboard={} count={}", dashboardId, widgetIds.size());
     }
 
     @Transactional

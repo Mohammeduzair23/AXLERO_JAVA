@@ -6,6 +6,7 @@ import DashboardFormModal from '../components/dashboards/DashboardFormModal';
 import ExportPanel from '../components/dashboards/ExportPanel';
 import WidgetsSection from '../components/dashboards/WidgetsSection';
 import useAsync from '../hooks/useAsync';
+import { useToast } from '../context/ToastContext';
 import useDocumentTitle from '../hooks/useDocumentTitle';
 import { getWorkspace } from '../api/workspaceApi';
 import { deleteDashboard, getDashboard, updateDashboard } from '../api/dashboardApi';
@@ -20,6 +21,7 @@ export default function DashboardPage() {
 
 function DashboardView({ workspaceId, dashboardId }) {
   const navigate = useNavigate();
+  const { notify } = useToast();
   const workspace = useAsync(() => getWorkspace(workspaceId), [workspaceId]);
   const dashboard = useAsync(() => getDashboard(workspaceId, dashboardId), [workspaceId, dashboardId]);
   const [dialog, setDialog] = useState(null); // 'edit' | 'delete' | null
@@ -57,10 +59,12 @@ function DashboardView({ workspaceId, dashboardId }) {
     await updateDashboard(workspaceId, dashboardId, values);
     setDialog(null);
     dashboard.reload();
+    notify('Dashboard updated.');
   }
 
   async function handleDelete() {
     await deleteDashboard(workspaceId, dashboardId);
+    notify('Dashboard deleted.');
     navigate(`/workspaces/${workspaceId}`, { replace: true });
   }
 

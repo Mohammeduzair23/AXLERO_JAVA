@@ -6,6 +6,8 @@ const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(() => readSession());
+  // True while a stored token is being confirmed with the server, so pages don't flash before a sign-out.
+  const [checking, setChecking] = useState(() => Boolean(readSession()));
 
   const logout = useCallback(() => {
     clearSession();
@@ -31,7 +33,8 @@ export function AuthProvider({ children }) {
       })
       .catch(() => {
         /* a 401 is handled by the interceptor; other failures can be ignored here */
-      });
+      })
+      .finally(() => setChecking(false));
   }, []);
 
   const startSession = useCallback((data) => {
@@ -54,11 +57,12 @@ export function AuthProvider({ children }) {
     () => ({
       user: session?.user ?? null,
       isAuthenticated: Boolean(session?.token),
+      isChecking: checking,
       login,
       register,
       logout,
     }),
-    [session, login, register, logout],
+    [session, checking, login, register, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

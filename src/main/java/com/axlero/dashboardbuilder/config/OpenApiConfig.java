@@ -3,7 +3,6 @@ package com.axlero.dashboardbuilder.config;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
-import io.swagger.v3.oas.models.servers.Server;
 import io.swagger.v3.oas.models.tags.Tag;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
@@ -24,9 +23,6 @@ public class OpenApiConfig {
     @Bean
     public OpenAPI dashboardBuilderOpenAPI() {
         return new OpenAPI()
-                .servers(List.of(new Server()
-                        .url("http://localhost:8080")
-                        .description("Local development server")))
                 .info(new Info()
                         .title("Axlero Dynamic Dashboard Builder API")
                         .version("1.0.0")
@@ -60,6 +56,9 @@ public class OpenApiConfig {
             }
 
             openApi.getPaths().forEach((path, pathItem) -> {
+                if (path.equals("/api/auth/register") || path.equals("/api/auth/login")) {
+                    pathItem.readOperations().forEach(operation -> operation.setSecurity(List.of())); // public
+                }
                 String tag = workflowTag(path);
                 if (tag != null) {
                     pathItem.readOperations().forEach(operation -> operation.setTags(List.of(tag)));
