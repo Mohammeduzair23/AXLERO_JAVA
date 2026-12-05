@@ -1,9 +1,11 @@
-import { Link, Outlet } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import BrandMark from '../BrandMark';
+import ErrorBoundary from '../ui/ErrorBoundary';
 import UserMenu from './UserMenu';
 
 /** Frame for every signed-in page: top bar with the user menu, then the page content. */
 export default function AppShell() {
+  const { pathname } = useLocation();
   return (
     <div className="shell">
       <a className="skip-link" href="#main">
@@ -19,7 +21,9 @@ export default function AppShell() {
         </div>
       </header>
       <main id="main" className="shell__main">
-        <Outlet />
+        <ErrorBoundary resetKey={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
     </div>
   );

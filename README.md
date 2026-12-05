@@ -13,15 +13,14 @@ Built for the Axlero Java Development (Spring Boot) internship, Project 1.
 | 1 | Spring Boot setup, layered architecture, JWT auth, entities (User, Workspace, Dashboard, WidgetConfig) | Done |
 | 2 | Dynamic query engine with the JPA Criteria API, SQL-injection protection, unit tests | Done |
 | 3 | Redis caching (`@EnableCaching`, `@Cacheable`) | Done (backend) |
-| 3 | React app: login and signup | Done |
-| 3 | React app: workspaces, dashboard builder with drag-and-drop, Recharts | **Next** |
-| 4 | CSV / Excel export (Apache POI), final error handling, Swagger polish, README polish | Planned |
+| 3 | React app: login and signup, workspaces and members, dashboards, sales import, drag-and-drop widget builder, Recharts views | Done |
+| 4 | Excel export (Apache POI), final error handling, Swagger / OpenAPI, README | Done |
 
 ## Tech stack
 
 Java 17, Spring Boot 3.5, Spring Security + JWT (stateless), Spring Data JPA (Hibernate), PostgreSQL,
 Spring Cache + Redis, springdoc-openapi (Swagger UI), Lombok, JUnit 5 + Mockito, H2 (tests only).
-Frontend (planned): React, Vite, Recharts.
+Frontend: React, Vite, Recharts, Axios.
 
 ## Architecture
 
@@ -82,7 +81,7 @@ mvn clean test          # unit + query tests (no PostgreSQL or Redis needed)
 mvn spring-boot:run     # starts on http://localhost:8080
 ```
 
-- Swagger UI: http://localhost:8080/swagger-ui.html
+- Swagger UI: http://localhost:8080/swagger-ui.html (call `/api/auth/login`, copy the token, click **Authorize** and paste it)
 - Health: http://localhost:8080/actuator/health
 
 ## Frontend (`frontend/`)
@@ -95,8 +94,19 @@ npm install
 npm run dev        # http://localhost:5173  (backend must be running on :8080)
 ```
 
-Done so far: sign in and create-account pages with validation that mirrors the backend rules, JWT session kept in
-`localStorage`, route guards, and automatic sign-out when a token expires.
+What it does:
+
+- Sign in and create-account pages with validation that mirrors the backend rules, JWT session kept in
+  `localStorage`, route guards, and automatic sign-out when a token expires.
+- Workspaces with a members panel (the owner can add and remove people and sets their role), and dashboards inside
+  a workspace. Buttons that a viewer cannot use are hidden.
+- Sales data import: upload a CSV (parsed in the browser) or load sample data, sent in batches of up to 1000 records.
+- Dashboard builder: drag a metric, aggregation, group-by and chart type onto a canvas, see a live preview from
+  `/metrics/query`, then save it as a widget.
+- Dashboard view: bar, line, pie, area and KPI widgets (Recharts) that can be reordered, edited and deleted, plus
+  an Excel export for all dates or a date range.
+- Toast messages for completed actions and an error boundary so a rendering error never leaves a blank page.
+
 For a production deployment, set `VITE_API_URL` (see `frontend/.env.example`) and enable CORS in the backend.
 
 ## Security model
@@ -110,7 +120,7 @@ For a production deployment, set `VITE_API_URL` (see `frontend/.env.example`) an
 |---|---|
 | VIEWER | Read workspace, members, dashboards, widgets, widget data, run metric queries |
 | EDITOR | Everything a viewer can, plus create/update/delete dashboards and widgets, import sales data |
-| OWNER | Everything an editor can, plus rename/delete the workspace and add members (one owner per workspace) |
+| OWNER | Everything an editor can, plus rename/delete the workspace and add and remove members (one owner per workspace) |
 
 - A user who is **not a member** of a workspace gets **404** (so ids cannot be probed).
   A member with **too low a role** gets **403**.
@@ -138,6 +148,7 @@ All bodies are JSON. `{ws}`, `{dash}`, `{widget}` are UUIDs.
 | DELETE | `/api/workspaces/{ws}` | OWNER | 204. Removes members and dashboards too |
 | GET | `/api/workspaces/{ws}/members` | VIEWER | |
 | POST | `/api/workspaces/{ws}/members` | OWNER | Body `{ "email", "role": "EDITOR" or "VIEWER" }`. 201 |
+| DELETE | `/api/workspaces/{ws}/members/{userId}` | OWNER | 204. The owner cannot be removed |
 
 ### Dashboards
 
@@ -148,6 +159,7 @@ All bodies are JSON. `{ws}`, `{dash}`, `{widget}` are UUIDs.
 | GET | `/api/workspaces/{ws}/dashboards/{dash}` | VIEWER |
 | PUT | `/api/workspaces/{ws}/dashboards/{dash}` | EDITOR |
 | DELETE | `/api/workspaces/{ws}/dashboards/{dash}` | EDITOR (204) |
+| GET | `/api/workspaces/{ws}/dashboards/{dash}/export?dateFrom=&dateTo=` | VIEWER (returns an `.xlsx` file, one sheet per widget; both dates optional) |
 
 ### Widgets
 
@@ -159,6 +171,7 @@ Base path: `/api/workspaces/{ws}/dashboards/{dash}/widgets`
 | GET | `` | VIEWER | Ordered by `displayOrder` |
 | PUT | `/{widget}` | EDITOR | |
 | DELETE | `/{widget}` | EDITOR | 204 |
+| PUT | `/order` | EDITOR | Body `{ "widgetIds": [...] }`: every widget of the dashboard once, in the new order. 204 |
 | GET | `/{widget}/data` | VIEWER | Runs the widget's saved query, returns the numbers to draw |
 
 Widget body:
@@ -225,6 +238,7 @@ Every failure uses the same body:
 | 403 | Member without enough role |
 | 404 | Not found, or not a member of that workspace |
 | 409 | Duplicate email or member, database constraint violation |
+| 500 | Unexpected error. Details are logged on the server and never returned |
 
 ## Dynamic query engine and SQL-injection safety
 
@@ -258,13 +272,11 @@ Every failure uses the same body:
 [Conventional Commits](https://www.conventionalcommits.org/), small and frequent, for example
 `feat: add widget data endpoint`, `fix: return 401 for bad credentials`, `test: cover tenant isolation`.
 
-## Roadmap
+## Not included yet
 
-1. **Week 3, frontend:** React app (Vite) with login, workspace and dashboard screens, a palette of metric and chart types
-   to drag onto a canvas, Recharts rendering from the `/data` endpoint.
-2. **Week 4:** export dashboard data as CSV / Excel (Apache POI), handle all database constraint violations in
-   the global handler, OpenAPI annotations on every endpoint, production profile (`ddl-auto: validate` with a real
-   schema), final README polish.
+- CORS configuration and a production profile (`ddl-auto: validate` against a real schema). Both are only needed
+  when the frontend is served from a different origin than the API.
+- CSV export. The export is Excel only.
 
 ## System architecture
 
