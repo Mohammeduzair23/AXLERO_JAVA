@@ -1,7 +1,7 @@
 # Axlero Dynamic Data Dashboard Builder
 
 A "Dashboard as a Service" backend. Users sign up, create **workspaces** (tenants), invite teammates with roles,
-build **dashboards** made of **widgets** (bar, line, pie, area, KPI), and each widget is powered by a
+build **dashboards** made of **widgets** (bar, line, pie, area, KPI), and each widget is powered by a 
 **dynamic aggregation query** over the workspace's sales data. Results are cached in Redis.
 
 Built for the Axlero Java Development (Spring Boot) internship, Project 1. 
