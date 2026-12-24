@@ -1,180 +1,225 @@
-# Axlero Dynamic Data Dashboard Builder
+# Axlero Dashboard Builder
 
-A "Dashboard as a Service" backend. Users sign up, create **workspaces** (tenants), invite teammates with roles,
-build **dashboards** made of **widgets** (bar, line, pie, area, KPI), and each widget is powered by a 
-**dynamic aggregation query** over the workspace's sales data. Results are cached in Redis.
+> A full-stack, multi-tenant dashboard platform for importing sales data, defining dynamic widgets, visualizing metrics, and exporting reports.
 
-Built for the Axlero Java Development (Spring Boot) internship, Project 1. 
+**Axlero Dashboard Builder** combines a Spring Boot REST API with a React/Vite client. It supports workspace-based access control, role-based permissions, dynamic JPA Criteria aggregations, Redis caching, CSV sales imports, and Excel reporting.
 
-## Status
+<p>
+  <img src="https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white" alt="Java 17">
+  <img src="https://img.shields.io/badge/Spring%20Boot-3.5-6DB33F?logo=springboot&logoColor=white" alt="Spring Boot 3.5">
+  <img src="https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=0A0A0A" alt="React 18">
+  <img src="https://img.shields.io/badge/Vite-5-646CFF?logo=vite&logoColor=white" alt="Vite 5">
+  <img src="https://img.shields.io/badge/PostgreSQL-Database-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL">
+  <img src="https://img.shields.io/badge/Redis-Cache-DC382D?logo=redis&logoColor=white" alt="Redis">
+</p>
 
-| Week | Scope (from the PRD) | Status |
-|---|---|---| 
-| 1 | Spring Boot setup, layered architecture, JWT auth, entities (User, Workspace, Dashboard, WidgetConfig) | Done |
-| 2 | Dynamic query engine with the JPA Criteria API, SQL-injection protection, unit tests | Done |
-| 3 | Redis caching (`@EnableCaching`, `@Cacheable`) | Done (backend) |
-| 3 | React app: login and signup, workspaces and members, dashboards, sales import, drag-and-drop widget builder, Recharts views | Done |
-| 4 | Excel export (Apache POI), final error handling, Swagger / OpenAPI, README | Done |
+---
 
-## Tech stack
+## Preview
 
-Java 17, Spring Boot 3.5, Spring Security + JWT (stateless), Spring Data JPA (Hibernate), PostgreSQL,
-Spring Cache + Redis, springdoc-openapi (Swagger UI), Lombok, JUnit 5 + Mockito, H2 (tests only).
-Frontend: React, Vite, Recharts, Axios.
+| Workspace hierarchy | Dashboard builder |
+|---|---|
+| ![Workspace hierarchy](docs/Screenshot%202026-12-05%20183303.png) | ![Application architecture](docs/Screenshot%202026-12-05%20182800.png) |
 
-## Architecture
+---
 
-Strict layering. A layer only talks to the layer directly below it.
+## Key Features
 
+- **Multi-tenant workspaces** with isolated dashboards, widgets, members, and sales records
+- **Role-based access** for `OWNER`, `EDITOR`, and `VIEWER`
+- **JWT authentication** with protected API routes and frontend route guards
+- **Dynamic metric engine** supporting sum, count, average, minimum, and maximum
+- **Multiple chart types**: bar, line, pie, area, and KPI
+- **Sales imports** using direct batch or resumable chunk workflows
+- **Redis-backed metric caching** with automatic cache eviction after imports
+- **Excel exports** organized as one worksheet per widget
+- **Responsive React UI** with validation, toast notifications, and loading states
+- **Consistent API errors** with field-level validation details
+
+---
+
+## Technology Stack
+
+| Area | Technologies |
+|---|---|
+| Backend | Java 17, Spring Boot 3.5, Spring Security, Spring Data JPA, Hibernate |
+| Data | PostgreSQL, Redis |
+| API | REST, JWT, Bean Validation, Springdoc OpenAPI |
+| Frontend | React 18, Vite, React Router, Axios, Recharts |
+| Reporting | Apache POI |
+| Testing | JUnit 5, Spring Test, Mockito, Spring Security Test |
+
+---
+
+## System Overview
+
+```text
+React / Vite
+    |
+    | HTTP + Bearer JWT
+    v
+Spring MVC Controllers
+    |
+    v
+Service and Authorization Layer
+    |
+    v
+Spring Data JPA Repositories
+    |
+    +--> PostgreSQL
+    |
+    +--> Redis (metric cache)
 ```
-Controller  ->  Service  ->  Repository  ->  Database
- (HTTP, DTOs)   (rules,      (Spring Data
-                transactions) JPA only)
-```
 
-| Package | Layer | Rule |
-|---|---|---|
-| `controllers/` | Web | Thin. Validates input (`@Valid`), calls one service method, returns a DTO. No business logic. |
-| `services/` | Business | All rules, authorisation checks and `@Transactional` boundaries live here. |
-| `repositories/` | Data access | Spring Data interfaces only. No business logic. |
-| `entities/` | Domain model | JPA entities with constraints and indexes. **Never returned from an API.** |
-| `dto/request`, `dto/response` | DTOs | Java records. Exactly the JSON the client sends or receives. |
-| `exceptions/` | Errors | Custom exceptions + one `@RestControllerAdvice` returning a consistent error body. |
-| `config/`, `security/` | Infrastructure | Security, OpenAPI, cache configuration, JWT filter. |
+The backend follows a layered architecture:
 
-### Why DTOs and not entities
+| Package | Responsibility |
+|---|---|
+| `controllers` | HTTP routing, request validation, and response mapping |
+| `services` | Business rules, transactions, imports, caching, and authorization |
+| `repositories` | Spring Data persistence interfaces |
+| `entities` | JPA domain model |
+| `dto/request` | Validated API input |
+| `dto/response` | API-safe output records |
+| `security` | JWT generation, filtering, and authentication |
+| `exceptions` | Domain exceptions and centralized error handling |
+| `config` | Security, OpenAPI, cache, and infrastructure configuration |
 
-Entities describe the database; DTOs describe the API. Keeping them separate means a database change cannot
-silently change the API, sensitive fields (like the password hash) can never leak, lazy-loaded relations cannot
-blow up during JSON serialisation, and clients cannot set fields they should not (mass assignment).
-Services map entities to response records explicitly.
+Entities are never returned directly by the API. DTOs keep database details, password hashes, and internal relationships out of the public contract.
 
-## Getting started
+---
+
+## Getting Started
 
 ### Prerequisites
 
-- Java 17+, Maven 3.9+
-- PostgreSQL (create an empty database, e.g. `dashboard_builder`)
-- Redis. Easiest with Docker: `docker run -d --name dash-redis -p 6379:6379 redis:7`
+- Java 17 or newer
+- Maven 3.9+
+- Node.js 18+ and npm
+- PostgreSQL
+- Redis
 
-### Configuration (credentials layout)
+### 1. Create the database
 
-Secrets live in a git-ignored `.env` file in the project root. Never commit it.
-
-```properties
-DB_URL=jdbc:postgresql://localhost:5432/dashboard_builder
-DB_USERNAME=postgres
-DB_PASSWORD=change-me
-JWT_SECRET=at-least-32-characters-long-random-string
-# optional
-REDIS_HOST=localhost
-REDIS_PORT=6379
+```sql
+CREATE DATABASE dashboard_db;
 ```
 
-`application.yml` holds shared settings, `application-dev.yml` holds the dev datasource and JWT settings.
-In `dev`, Hibernate creates and updates tables from the entities (`ddl-auto: update`).
+### 2. Configure environment variables
 
-### Run
+Copy the example file:
 
 ```bash
-mvn clean test          # unit + query tests (no PostgreSQL or Redis needed)
-mvn spring-boot:run     # starts on http://localhost:8080
+copy .env.example .env
 ```
 
-- Swagger UI: http://localhost:8080/swagger-ui.html (call `/api/auth/login`, copy the token, click **Authorize** and paste it)
-- Health: http://localhost:8080/actuator/health
+Update `.env`:
 
-## Frontend (`frontend/`)
+```properties
+DB_URL=jdbc:postgresql://localhost:5432/dashboard_db
+DB_USERNAME=postgres
+DB_PASSWORD=change-me
+JWT_SECRET=replace-with-a-random-secret-of-at-least-32-characters
+JWT_EXPIRATION_MS=3600000
+REDIS_HOST=localhost
+REDIS_PORT=6379
+SERVER_PORT=8080
+```
 
-React 18 + Vite. In development Vite proxies `/api` to the backend, so no CORS setup is needed.
+> Never commit `.env` or real credentials. The file is excluded by `.gitignore`.
+
+### 3. Start PostgreSQL and Redis
+
+```bash
+docker run --name dashboard-postgres ^
+  -e POSTGRES_DB=dashboard_db ^
+  -e POSTGRES_PASSWORD=change-me ^
+  -p 5432:5432 ^
+  -d postgres:16
+
+docker run --name dashboard-redis ^
+  -p 6379:6379 ^
+  -d redis:7
+```
+
+The Docker commands use Windows Command Prompt syntax. On PowerShell or Bash, replace the line continuation character `^` with `` ` `` or `\` as appropriate.
+
+### 4. Run the backend
+
+```bash
+mvn clean spring-boot:run
+```
+
+The API starts at <http://localhost:8080>.
+
+Useful endpoints:
+
+- Swagger UI: <http://localhost:8080/swagger-ui.html>
+- OpenAPI JSON: <http://localhost:8080/v3/api-docs>
+- Health: <http://localhost:8080/actuator/health>
+
+### 5. Run the frontend
 
 ```bash
 cd frontend
 npm install
-npm run dev        # http://localhost:5173  (backend must be running on :8080)
+npm run dev
 ```
 
-What it does:
+Open <http://localhost:5173>. During development, Vite proxies `/api` requests to the backend, so separate CORS configuration is not required.
 
-- Sign in and create-account pages with validation that mirrors the backend rules, JWT session kept in
-  `localStorage`, route guards, and automatic sign-out when a token expires.
-- Workspaces with a members panel (the owner can add and remove people and sets their role), and dashboards inside
-  a workspace. Buttons that a viewer cannot use are hidden.
-- Sales data import: upload a CSV (parsed in the browser) or load sample data, sent in batches of up to 1000 records.
-- Dashboard builder: drag a metric, aggregation, group-by and chart type onto a canvas, see a live preview from
-  `/metrics/query`, then save it as a widget.
-- Dashboard view: bar, line, pie, area and KPI widgets (Recharts) that can be reordered, edited and deleted, plus
-  an Excel export for all dates or a date range.
-- Toast messages for completed actions and an error boundary so a rendering error never leaves a blank page.
+---
 
-For a production deployment, set `VITE_API_URL` (see `frontend/.env.example`) and enable CORS in the backend.
+## Configuration
 
-## Security model
-
-- Stateless JWT. Send `Authorization: Bearer <token>` on every call except register, login, Swagger and health.
-- **Tenant isolation:** every dashboard, widget and sales record belongs to a workspace, and every query is scoped
-  by workspace id.
-- **Workspace roles** (checked in one place, `WorkspaceAccessService`):
-
-| Role | Can do |
-|---|---|
-| VIEWER | Read workspace, members, dashboards, widgets, widget data, run metric queries |
-| EDITOR | Everything a viewer can, plus create/update/delete dashboards and widgets, import sales data |
-| OWNER | Everything an editor can, plus rename/delete the workspace and add and remove members (one owner per workspace) |
-
-- A user who is **not a member** of a workspace gets **404** (so ids cannot be probed).
-  A member with **too low a role** gets **403**.
-
-## API reference
-
-All bodies are JSON. `{ws}`, `{dash}`, `{widget}` are UUIDs.
-
-### Auth (public except `/me`)
-
-| Method | Path | Body | Returns |
-|---|---|---|---|
-| POST | `/api/auth/register` | `{ "email", "password" (8-72 chars), "fullName" }` | 201 `{ token, user }` |
-| POST | `/api/auth/login` | `{ "email", "password" }` | 200 `{ token, user }` |
-| GET | `/api/auth/me` | - | 200 `{ id, email, fullName, role }` |
-
-### Workspaces
-
-| Method | Path | Min role | Notes |
-|---|---|---|---|
-| POST | `/api/workspaces` | any user | Body `{ "name" }`. Caller becomes OWNER. 201 |
-| GET | `/api/workspaces` | any user | Workspaces you belong to (with your role) |
-| GET | `/api/workspaces/{ws}` | VIEWER | |
-| PUT | `/api/workspaces/{ws}` | OWNER | Rename. Body `{ "name" }` |
-| DELETE | `/api/workspaces/{ws}` | OWNER | 204. Removes members and dashboards too |
-| GET | `/api/workspaces/{ws}/members` | VIEWER | |
-| POST | `/api/workspaces/{ws}/members` | OWNER | Body `{ "email", "role": "EDITOR" or "VIEWER" }`. 201 |
-| DELETE | `/api/workspaces/{ws}/members/{userId}` | OWNER | 204. The owner cannot be removed |
-
-### Dashboards
-
-| Method | Path | Min role |
+| Variable | Purpose | Default in example |
 |---|---|---|
-| POST | `/api/workspaces/{ws}/dashboards` | EDITOR (body `{ "name", "description" }`, 201) |
-| GET | `/api/workspaces/{ws}/dashboards` | VIEWER |
-| GET | `/api/workspaces/{ws}/dashboards/{dash}` | VIEWER |
-| PUT | `/api/workspaces/{ws}/dashboards/{dash}` | EDITOR |
-| DELETE | `/api/workspaces/{ws}/dashboards/{dash}` | EDITOR (204) |
-| GET | `/api/workspaces/{ws}/dashboards/{dash}/export?dateFrom=&dateTo=` | VIEWER (returns an `.xlsx` file, one sheet per widget; both dates optional) |
+| `DB_URL` | PostgreSQL JDBC URL | `jdbc:postgresql://localhost:5432/dashboard_db` |
+| `DB_USERNAME` | Database username | `postgres` |
+| `DB_PASSWORD` | Database password | Required |
+| `JWT_SECRET` | JWT signing secret (32+ characters) | Required |
+| `JWT_EXPIRATION_MS` | Access-token lifetime | `3600000` |
+| `REDIS_HOST` | Redis host | `localhost` |
+| `REDIS_PORT` | Redis port | `6379` |
+| `SERVER_PORT` | Backend HTTP port | `8080` |
 
-### Widgets
+For a separately hosted frontend, set `VITE_API_URL` in `frontend/.env` and configure CORS on the backend.
 
-Base path: `/api/workspaces/{ws}/dashboards/{dash}/widgets`
+---
 
-| Method | Path | Min role | Notes |
-|---|---|---|---|
-| POST | `` | EDITOR | 201 |
-| GET | `` | VIEWER | Ordered by `displayOrder` |
-| PUT | `/{widget}` | EDITOR | |
-| DELETE | `/{widget}` | EDITOR | 204 |
-| PUT | `/order` | EDITOR | Body `{ "widgetIds": [...] }`: every widget of the dashboard once, in the new order. 204 |
-| GET | `/{widget}/data` | VIEWER | Runs the widget's saved query, returns the numbers to draw |
+## Core Workflows
 
-Widget body:
+### Authentication
+
+1. Register or log in through `/api/auth/register` or `/api/auth/login`.
+2. Include the returned JWT in each protected request:
+
+```http
+Authorization: Bearer <token>
+```
+
+3. Use `/api/auth/me` to retrieve the current user.
+
+### Workspace permissions
+
+| Role | Workspace | Members | Dashboards and widgets | Sales |
+|---|---|---|---|:|
+| `VIEWER` | Read | Read | Read and query | Read |
+| `EDITOR` | Read | Read | Create, update, and delete | Import |
+| `OWNER` | Rename and delete | Add and remove | Full editor access | Import |
+
+Workspace membership is enforced on every operation. If a caller is not a member, the API returns `404` to prevent workspace-id discovery.
+
+### Dynamic widgets
+
+A widget defines:
+
+- Metric: `AMOUNT` or `QUANTITY`
+- Aggregation: `SUM`, `COUNT`, `AVG`, `MIN`, or `MAX`
+- Optional grouping: `REGION`, `PRODUCT`, or `SALE_DATE`
+- Chart: `BAR`, `LINE`, `PIE`, `AREA`, or `KPI`
+
+Example:
 
 ```json
 {
@@ -187,114 +232,165 @@ Widget body:
 }
 ```
 
-Allowed values: `metricField` = `AMOUNT`, `QUANTITY`; `aggregationType` = `SUM`, `COUNT`, `AVG`, `MIN`, `MAX`;
-`groupByField` = `REGION`, `PRODUCT`, `SALE_DATE` (omit for a single KPI value);
-`chartType` = `BAR`, `LINE`, `PIE`, `AREA`, `KPI`.
+Without a grouping field, the engine returns a single point labeled `Total`.
 
-### Sales data
+---
 
-| Method | Path | Min role | Notes |
-|---|---|---|---|
-| POST | `/api/workspaces/{ws}/sales` | EDITOR | Up to 1000 records per call. 201 `{ "created": n }` |
+## API Reference
+
+All JSON endpoints are rooted under `/api`. `{workspaceId}`, `{dashboardId}`, and `{widgetId}` are UUID path parameters.
+
+| Resource | Main endpoints |
+|---|---|
+| Authentication | `/api/auth/register`, `/api/auth/login`, `/api/auth/me` |
+| Workspaces | `/api/workspaces`, `/api/workspaces/{workspaceId}/members` |
+| Dashboards | `/api/workspaces/{workspaceId}/dashboards` |
+| Widgets | `/api/workspaces/{workspaceId}/dashboards/{dashboardId}/widgets` |
+| Sales | `/api/workspaces/{workspaceId}/sales` |
+| Sales imports | `/api/workspaces/{workspaceId}/sales/imports` |
+| Metrics | `/api/workspaces/{workspaceId}/metrics/query` |
+| Export | `/api/workspaces/{workspaceId}/dashboards/{dashboardId}/export` |
+
+Interactive documentation: <http://localhost:8080/swagger-ui.html>
+
+For endpoint examples and recommended request order, see [API_FLOW.md](docs/API_FLOW.md).
+
+---
+
+## Dynamic Query and Cache Design
+
+The metric engine uses JPA `CriteriaBuilder` and `CriteriaQuery` instead of concatenating SQL strings.
+
+1. Request values are limited by typed enums.
+2. Workspace IDs and date ranges are bound as Hibernate parameters.
+3. Every result is scoped to the current workspace.
+4. Redis caches executed metric queries for five minutes.
+5. Sales imports evict the metrics cache so dashboards remain current.
+
+If Redis becomes unavailable, cache operations are configured to fall back to database execution rather than failing the request.
+
+---
+
+## Error Handling
+
+The API uses one consistent error envelope:
 
 ```json
 {
-  "records": [
-    { "region": "North", "product": "Widget", "amount": 100.00, "quantity": 2, "saleDate": "2026-01-10" }
+  "timestamp": "2026-12-24T12:47:21.011Z",
+  "status": 400,
+  "error": "Bad Request",
+  "message": "Validation failed",
+  "path": "/api/workspaces",
+  "fieldErrors": [
+    {
+      "field": "name",
+      "message": "must not be blank"
+    }
   ]
 }
 ```
 
-### Metric query (live preview)
-
-`POST /api/workspaces/{ws}/metrics/query` (VIEWER). It is a POST only because the query is a JSON body; it reads data only.
-
-```json
-{ "metricField": "AMOUNT", "aggregationType": "SUM", "groupBy": "REGION",
-  "dateFrom": "2026-01-01", "dateTo": "2026-03-31" }
-```
-
-```json
-{ "metricField": "AMOUNT", "aggregationType": "SUM", "groupBy": "REGION",
-  "data": [ { "label": "North", "value": 150.00 }, { "label": "South", "value": 200.00 } ] }
-```
-
-Without `groupBy` the result is one point labelled `"Total"`. An empty result returns `0`, not null.
-At most 200 groups are returned.
-
-### Errors
-
-Every failure uses the same body:
-
-```json
-{ "timestamp": "...", "status": 400, "error": "Bad Request", "message": "Validation failed",
-  "path": "/api/workspaces", "fieldErrors": [ { "field": "name", "message": "must not be blank" } ] }
-```
-
-| Status | When |
+| Status | Meaning |
 |---|---|
-| 400 | Invalid body, unknown enum value, bad date range |
-| 401 | Missing/invalid token, wrong email or password |
-| 403 | Member without enough role |
-| 404 | Not found, or not a member of that workspace |
-| 409 | Duplicate email or member, database constraint violation |
-| 500 | Unexpected error. Details are logged on the server and never returned |
+| `400` | Invalid request or date range |
+| `401` | Missing, invalid, or expired JWT |
+| `403` | Authenticated member lacks the required role |
+| `404` | Resource does not exist or caller is not a workspace member |
+| `409` | Duplicate or conflicting resource |
+| `500` | Unexpected server error |
 
-## Dynamic query engine and SQL-injection safety
-
-`MetricQueryExecutor` builds queries with `CriteriaBuilder` / `CriteriaQuery` (no string concatenation anywhere):
-
-1. Column names can only come from the `MetricField` and `GroupByField` enums. Hostile text such as
-   `region; DROP TABLE sales_records` cannot even be parsed into a request (covered by tests).
-2. Values (workspace id, dates) are bound as parameters by Hibernate.
-3. Every query is filtered by workspace inside the engine, so tenant isolation does not depend on callers.
-
-## Caching (Redis)
-
-- `MetricQueryExecutor.execute` is `@Cacheable` (cache `metrics`, key = workspace id + query, TTL 5 minutes).
-- The cache is on the engine, not on `MetricService`, so a cache hit can never skip the access check.
-- Importing sales data clears the metrics cache (`@CacheEvict`), so dashboards are not stale after an import.
-- If Redis is down, the API logs a warning and falls back to the database instead of failing.
-- Verify: call a metric endpoint twice. In `dev`, the log line "Metric query executed" appears only on a cache miss.
-  Or run `redis-cli KEYS "metrics*"`.
+---
 
 ## Testing
 
-`mvn clean test` runs:
+Run the backend test suite:
 
-- Service unit tests with Mockito (auth, workspaces, dashboards, widgets, sales, access rules).
-- Query tests that run the real Criteria queries on an in-memory **H2** database (tests only; the app uses PostgreSQL).
-- JSON tests proving malicious input is rejected.
-- Cache tests proving a second identical call does not touch the database and that tenants never share a cache entry.
+```bash
+mvn clean test
+```
 
-## Git conventions
+Run the frontend tests:
 
-[Conventional Commits](https://www.conventionalcommits.org/), small and frequent, for example
-`feat: add widget data endpoint`, `fix: return 401 for bad credentials`, `test: cover tenant isolation`.
+```bash
+cd frontend
+npm test
+```
 
-## Not included yet
+Build the frontend for production:
 
-- CORS configuration and a production profile (`ddl-auto: validate` against a real schema). Both are only needed
-  when the frontend is served from a different origin than the API.
-- CSV export. The export is Excel only.
+```bash
+cd frontend
+npm run build
+```
 
-## System architecture
+---
+
+## Project Structure
 
 ```text
-+-----------------------+
-| React Frontend        |
-| Dashboards and widgets|
-+-----------+-----------+
-            |
-+-----------+-----------+
-| Spring Boot API       |
-| REST, JWT, access     |
-+-----+-------------+---+
-      |             |
-+-----+-------+  +-----+--------------+
-| Redis       |  | PostgreSQL         |
-| Metric cache|  | Users, workspaces, |
-+------------+   | dashboards, widgets|
-                 | and sales data     |
-                 +--------------------+
+dash-builder/
+├── src/main/java/com/axlero/dashboardbuilder/
+│   ├── config/
+│   ├── controllers/
+│   ├── dto/
+│   ├── entities/
+│   ├── exceptions/
+│   ├── repositories/
+│   ├── security/
+│   └── services/
+├── src/main/resources/
+│   ├── application.yml
+│   └── application-dev.yml
+├── frontend/src/
+│   ├── api/
+│   ├── components/
+│   ├── context/
+│   ├── pages/
+│   ├── hooks/
+│   ├── styles/
+│   └── utils/
+├── docs/
+└── pom.xml
 ```
+
+---
+
+## Security Notes
+
+- Passwords are handled through Spring Security.
+- JWTs are required for protected endpoints.
+- Workspace access is checked before resource operations.
+- Metric columns originate from allowlisted enums.
+- Request values are parameterized; SQL is not built through string concatenation.
+- Secrets belong in `.env` locally or environment variables in production.
+
+For production deployment, also add HTTPS, a production database profile, database migration tooling, origin allowlisting, log management, and secret management.
+
+---
+
+## Documentation
+
+- [API flow and request examples](docs/API_FLOW.md)
+- [Architecture screenshot](docs/Screenshot%202026-12-05%20182800.png)
+- [Domain hierarchy screenshot](docs/Screenshot%202026-12-05%20183303.png)
+- [JWT authentication flow](docs/jwt_authentication_flow_diagram.png)
+
+---
+
+## Contributing
+
+1. Create a focused branch.
+2. Keep changes small and coherent.
+3. Add or update tests for behavior changes.
+4. Run backend and frontend validation before opening a pull request.
+5. Use Conventional Commit-style messages:
+   - `feat: add widget filtering`
+   - `fix: prevent duplicate workspace members`
+   - `test: cover workspace role permissions`
+
+---
+
+## License
+
+No license has been specified for this repository. Add a license before making the project public or redistributing it.
